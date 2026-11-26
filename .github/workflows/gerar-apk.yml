@@ -1,31 +1,51 @@
 name: Compilar APK - PAUTA VIVA
+
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
+
 permissions:
   contents: read
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código
+      - name: Baixar codigo
         uses: actions/checkout@v4
+
       - name: Preparar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Preparar SDK Android
-        uses: android-actions/setup-android@v3
+
+      # O ubuntu-latest ja possui SDK Android. Evita setup-android@v3,
+      # que tenta instalar o pacote legado "tools" e falha com
+      # "Failed to find package 'tools'".
+      - name: Verificar SDK Android instalado
+        shell: bash
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}"
+          command -v sdkmanager
+          sdkmanager --version
+
       - name: Preparar Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Instalar plataforma Android 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+
       - name: Compilar APK de teste
         run: gradle --no-daemon :app:assembleDebug
+
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
